@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { Code2, ArrowRightLeft, Clock } from 'lucide-react';
 import Link from 'next/link';
 import BackButton from '@/components/BackButton';
+import AdBanner from '@/components/AdBanner';
 import dbConnect from '@/lib/db';
 import TransactionModel from '@/lib/models/Transaction';
 
@@ -40,6 +41,8 @@ export default async function ContractsPage() {
       </div>
 
       <div className="az-divider" style={{ marginBottom: 32 }} />
+
+      <AdBanner dataAa="2454692" />
 
       <div className="panel" style={{ padding: 0, overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 860 }}>

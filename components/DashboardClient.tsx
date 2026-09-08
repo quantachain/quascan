@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { NetworkStats, Block } from "@/lib/api";
 import { useRouter } from "next/navigation";
+import AdBanner from "./AdBanner";
 import {
   AreaChart, Area, Tooltip, ResponsiveContainer,
 } from "recharts";
@@ -339,6 +340,8 @@ export default function DashboardClient({
           })()}
         </div>
       </div>
+
+      <AdBanner />
 
       {/* ── TABLES — 2 col ── */}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, marginBottom: 1 }} className="table-grid">
