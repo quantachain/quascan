@@ -1,3 +1,5 @@
+import { getCache, setCache, FALLBACK_STATS, FALLBACK_VALIDATORS } from './redis';
+
 export const RPC_URL = "https://rpc.quantachain.org";
 
 export interface NetworkStats {
@@ -52,40 +54,67 @@ export async function fetchStats(): Promise<NetworkStats | null> {
   try {
     const res = await fetch(`${RPC_URL}/api/stats`, {
       next: { revalidate: 10 },
+      signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return null;
-    return await res.json();
+    if (res.ok) {
+      const data: NetworkStats = await res.json();
+      if (data && data.chain_length > 0) {
+        await setCache('quascan:stats', data);
+        return data;
+      }
+    }
   } catch (error) {
-    console.error("Failed to fetch stats", error);
-    return null;
+    console.warn("RPC stats offline, using persistent cache:", (error as any)?.message || error);
   }
+
+  // Fallback to Redis cache or default seeded stats
+  const cached = await getCache<NetworkStats>('quascan:stats');
+  if (cached && cached.chain_length > 0) {
+    return cached;
+  }
+  return FALLBACK_STATS;
 }
 
 export async function fetchBlock(height: number): Promise<Block | null> {
   try {
     const res = await fetch(`${RPC_URL}/api/block/${height}`, {
       next: { revalidate: 60 }, // Blocks don't change, cache longer
+      signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return null;
-    return await res.json();
+    if (res.ok) {
+      const data: Block = await res.json();
+      if (data) {
+        await setCache(`quascan:block:${height}`, data);
+        return data;
+      }
+    }
   } catch (error) {
-    console.error(`Failed to fetch block at ${height}`, error);
-    return null;
+    console.warn(`RPC block at ${height} offline, using cache:`, (error as any)?.message || error);
   }
+
+  return await getCache<Block>(`quascan:block:${height}`);
 }
 
 export async function fetchLatestBlocks(count: number = 10): Promise<Block[]> {
   try {
     const res = await fetch(`${RPC_URL}/api/blocks/latest?count=${count}`, {
       next: { revalidate: 10 },
+      signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.blocks || [];
+    if (res.ok) {
+      const data = await res.json();
+      const blocks: Block[] = data.blocks || [];
+      if (blocks.length > 0) {
+        await setCache('quascan:latest_blocks', blocks);
+        return blocks;
+      }
+    }
   } catch (error) {
-    console.error("Failed to fetch latest blocks", error);
-    return [];
+    console.warn("RPC blocks offline, using persistent cache:", (error as any)?.message || error);
   }
+
+  const cached = await getCache<Block[]>('quascan:latest_blocks');
+  return cached || [];
 }
 
 export interface LockedBalance {
@@ -197,13 +226,24 @@ export async function fetchValidators(): Promise<ValidatorsResponse | null> {
   try {
     const res = await fetch(`${RPC_URL}/api/validators`, {
       next: { revalidate: 30 },
+      signal: AbortSignal.timeout(3000),
     });
-    if (!res.ok) return null;
-    return await res.json();
+    if (res.ok) {
+      const data: ValidatorsResponse = await res.json();
+      if (data && data.validators && data.validators.length > 0) {
+        await setCache('quascan:validators', data);
+        return data;
+      }
+    }
   } catch (error) {
-    console.error("Failed to fetch validators", error);
-    return null;
+    console.warn("RPC validators offline, using persistent cache:", (error as any)?.message || error);
   }
+
+  const cached = await getCache<ValidatorsResponse>('quascan:validators');
+  if (cached && cached.validators && cached.validators.length > 0) {
+    return cached;
+  }
+  return FALLBACK_VALIDATORS;
 }
 
 export interface PeersResponse {
